@@ -1,0 +1,13 @@
+node_modules/
+tests/salida/
+# Respaldos con datos personales: no se suben al repositorio
+campo-vr-respaldo-*.json
+campo-vr-datos-*.csv
+
+# Clave de firma: nunca al repositorio
+clave-firma.txt
+*.keystore
+*.ks
+*.apk
+android/.gradle/
+android/**/build/
