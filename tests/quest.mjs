@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core'; import assert from 'node:assert/strict'; import { readFileSync, mkdirSync, existsSync } from 'node:fs'; import { createServer } from 'node:http'; import { extname } from 'node:path';
 const OUT = process.env.OUT || 'tests/salida'; mkdirSync(OUT, { recursive: true });
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
-const srv = createServer((q, r) => { let f = '.' + new URL(q.url, 'http://x').pathname; if (f.endsWith('/')) f += 'index.html'; if (!existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', T[extname(f)] || 'text/plain'); r.end(readFileSync(f)); }).listen(0); await new Promise((k) => srv.once('listening', k));
+const srv = createServer((q, r) => { let f = '.' + new URL(q.url, 'http://x').pathname; if (f === './otra-app/') { r.setHeader('content-type', 'text/html'); return r.end('<title>Otra app</title>'); } if (f.endsWith('/')) f += 'index.html'; if (!existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', T[extname(f)] || 'text/plain'); r.end(readFileSync(f)); }).listen(0); await new Promise((k) => srv.once('listening', k));
 const U = `http://localhost:${srv.address().port}/`;
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox'] });
 const cx = await b.newContext({ viewport: { width: 1280, height: 800 } }), p = await cx.newPage(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
@@ -32,6 +32,8 @@ assert.deepEqual(await p.evaluate(() => __campo.dash.campos().map((x) => x.visto
 // Pérdida de cuadros: baja la nitidez para la próxima, una sola vez
 assert.equal(await p.evaluate(() => { const A = __campo.app; A.ses = { items: [{ perdidos: 8 }] }; A.cuidarFluidez(); A.cuidarFluidez(); return __campo.store.data.ajustes.calidadQuest; }), 1.1);
 await tocar('salir'); await p.waitForFunction(() => !__campo.xr.inVR); await p.waitForSelector('text=Entrar en VR'); await p.waitForSelector('text=Vio 40 de cada 100'); await foto('q7-panel');
+// Otra app en el mismo sitio (/otra-app/) se abre normalmente, aunque Campo VR ya esté guardada
+await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(800); { const q = await cx.newPage(); await q.goto(U + 'otra-app/'); assert.equal(await q.title(), 'Otra app'); await q.close(); }
 // Sin internet: el servidor se apaga y la app abre igual, con sus datos
 await p.waitForFunction(() => navigator.serviceWorker.controller || navigator.serviceWorker.ready.then(() => true)); await p.waitForTimeout(800); srv.closeAllConnections(); await new Promise((k) => srv.close(k)); await cx.setOffline(true);
 await abrir(); await titulo('Hola'); assert.equal(await p.evaluate(() => __campo.store.data.sesiones.length), 2); console.log('abre sin internet');
